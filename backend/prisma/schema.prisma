@@ -1,0 +1,334 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String              @id @default(uuid())
+  email              String              @unique
+  passwordHash       String
+  role               UserRole
+  firstName          String
+  lastName           String
+  phoneNumber        String?
+  companyId          String?
+  isActive           Boolean             @default(true)
+  emailVerified      Boolean             @default(false)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  auditLogs          AuditLog[]
+  bulkPurchases      BulkPurchase[]
+  disputesRaised     Dispute[]           @relation("DisputesRaised")
+  disputesResolved   Dispute[]           @relation("DisputesResolved")
+  leadsAsAgent       Lead[]              @relation("AgentLeads")
+  leadsAsBuyer       Lead[]              @relation("BuyerLeads")
+  walletTransactions WalletTransaction[]
+
+  @@index([email])
+  @@index([role])
+}
+
+model Lead {
+  id                    String              @id @default(uuid())
+  agentId               String
+  buyerId               String?
+  customerName          String
+  phoneNumber           String
+  dealershipName        String
+  customerEmail         String?
+  idNumber              String?
+  monthlyIncome         Decimal?            @db.Decimal(10, 2)
+  totalDebtAmount       Decimal?            @db.Decimal(10, 2)
+  employmentStatus      String?
+  employerName          String?
+  workPhoneNumber       String?
+  dateOfBirth           DateTime?
+  maritalStatus         String?
+  dependents            Int?
+  homeAddress           String?
+  city                  String?
+  province              String?
+  postalCode            String?
+  bankName              String?
+  accountType           String?
+  creditScore           Int?
+  existingLoans         Boolean?            @default(false)
+  vehicleInterest       Boolean?            @default(false)
+  vehicleType           String?
+  vehicleBudget         Decimal?            @db.Decimal(10, 2)
+  tradeInVehicle        Boolean?            @default(false)
+  status                LeadStatus          @default(SUBMITTED)
+  completenessScore     Int                 @default(0)
+  qualityScore          Int                 @default(0)
+  priceFrozen           Decimal?            @db.Decimal(10, 2)
+  additionalInfo        String?
+  consentGiven          Boolean             @default(false)
+  consentVerifiedAt     DateTime?
+  dataAccuracyConfirmed Boolean             @default(false)
+  reservedUntil         DateTime?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+  bulkPurchaseLeads     BulkPurchaseLead[]
+  disputes              Dispute[]
+  agent                 User                @relation("AgentLeads", fields: [agentId], references: [id])
+  buyer                 User?               @relation("BuyerLeads", fields: [buyerId], references: [id])
+  walletTransactions    WalletTransaction[]
+
+  @@index([agentId])
+  @@index([buyerId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([qualityScore])
+  @@index([completenessScore])
+  @@index([province])
+  @@index([city])
+}
+
+model WalletTransaction {
+  id           String          @id @default(uuid())
+  userId       String
+  type         TransactionType
+  amount       Decimal         @db.Decimal(10, 2)
+  balanceAfter Decimal         @db.Decimal(10, 2)
+  reference    String?
+  leadId       String?
+  description  String?
+  createdAt    DateTime        @default(now())
+  metadata     String?
+  status       String          @default("COMPLETED")
+  lead         Lead?           @relation(fields: [leadId], references: [id])
+  user         User            @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([status])
+}
+
+model Dispute {
+  id         String    @id @default(uuid())
+  leadId     String
+  raisedBy   String
+  reason     String
+  status     String    @default("open")
+  resolution String?
+  resolvedBy String?
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+  lead       Lead      @relation(fields: [leadId], references: [id])
+  raiser     User      @relation("DisputesRaised", fields: [raisedBy], references: [id])
+  resolver   User?     @relation("DisputesResolved", fields: [resolvedBy], references: [id])
+
+  @@index([leadId])
+  @@index([status])
+}
+
+model AuditLog {
+  id           String   @id @default(uuid())
+  userId       String?
+  action       String
+  resourceType String
+  resourceId   String?
+  oldValues    Json?
+  newValues    Json?
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+  user         User?    @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([resourceType])
+  @@index([createdAt])
+}
+
+model AgentScore {
+  id               String   @id @default(uuid())
+  agentId          String   @unique
+  score            Int      @default(0)
+  totalLeads       Int      @default(0)
+  verifiedLeads    Int      @default(0)
+  soldLeads        Int      @default(0)
+  verificationRate Float    @default(0)
+  conversionRate   Float    @default(0)
+  tier             String   @default("NEW")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([score])
+  @@index([tier])
+}
+
+model BuyerScore {
+  id             String   @id @default(uuid())
+  buyerId        String   @unique
+  score          Int      @default(0)
+  totalPurchases Int      @default(0)
+  totalSpent     Decimal  @default(0) @db.Decimal(10, 2)
+  averageRating  Float    @default(0)
+  disputeRate    Float    @default(0)
+  tier           String   @default("STANDARD")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([score])
+  @@index([tier])
+}
+
+model LeadFeedback {
+  id           String   @id @default(uuid())
+  leadId       String
+  buyerId      String
+  rating       Int
+  comment      String?
+  contactable  Boolean
+  dataAccurate Boolean
+  createdAt    DateTime @default(now())
+
+  @@index([leadId])
+  @@index([buyerId])
+  @@index([rating])
+}
+
+model SystemConfig {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     String
+  category  String
+  updatedAt DateTime @updatedAt
+
+  @@index([category])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  type      String
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  data      Json?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([read])
+  @@index([createdAt])
+}
+
+model SMSLog {
+  id          String   @id @default(uuid())
+  leadId      String?
+  phoneNumber String
+  message     String
+  status      String
+  messageId   String?
+  error       String?
+  createdAt   DateTime @default(now())
+
+  @@index([leadId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model BulkPurchase {
+  id              String             @id @default(uuid())
+  buyerId         String
+  totalLeads      Int
+  totalAmount     Decimal            @db.Decimal(10, 2)
+  discountPercent Decimal            @db.Decimal(5, 2)
+  discountAmount  Decimal            @db.Decimal(10, 2)
+  finalAmount     Decimal            @db.Decimal(10, 2)
+  filters         Json
+  status          String             @default("PENDING")
+  processedLeads  Int                @default(0)
+  failedLeads     Int                @default(0)
+  errorMessage    String?
+  createdAt       DateTime           @default(now())
+  completedAt     DateTime?
+  buyer           User               @relation(fields: [buyerId], references: [id])
+  leads           BulkPurchaseLead[]
+
+  @@index([buyerId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model BulkPurchaseLead {
+  id             String       @id @default(uuid())
+  bulkPurchaseId String
+  leadId         String
+  price          Decimal      @db.Decimal(10, 2)
+  status         String       @default("PENDING")
+  errorMessage   String?
+  createdAt      DateTime     @default(now())
+  bulkPurchase   BulkPurchase @relation(fields: [bulkPurchaseId], references: [id])
+  lead           Lead         @relation(fields: [leadId], references: [id])
+
+  @@index([bulkPurchaseId])
+  @@index([leadId])
+  @@index([status])
+}
+
+model DuplicateCheck {
+  id              String   @id @default(uuid())
+  phoneNumber     String
+  phoneNumberHash String
+  customerName    String
+  agentId         String
+  leadId          String?
+  dealershipName  String
+  status          String
+  expiresAt       DateTime
+  createdAt       DateTime @default(now())
+
+  @@index([phoneNumberHash])
+  @@index([phoneNumber])
+  @@index([agentId])
+  @@index([status, expiresAt])
+  @@index([phoneNumber, dealershipName])
+}
+
+model AgentViolation {
+  id             String   @id @default(uuid())
+  agentId        String
+  type           String
+  severity       String
+  description    String
+  leadId         String?
+  phoneNumber    String?
+  penaltyApplied Boolean  @default(false)
+  penaltyPoints  Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  @@index([agentId])
+  @@index([type])
+  @@index([severity])
+  @@index([createdAt])
+}
+
+enum UserRole {
+  AGENT
+  BUYER
+  ADMIN
+}
+
+enum LeadStatus {
+  SUBMITTED
+  PENDING_VERIFICATION
+  VERIFIED
+  REJECTED
+  AVAILABLE
+  RESERVED
+  SOLD
+  DISPUTED
+  CLOSED
+}
+
+enum TransactionType {
+  CREDIT
+  DEBIT
+  REFUND
+  COMMISSION
+}

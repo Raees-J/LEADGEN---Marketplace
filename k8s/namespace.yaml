@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: digilead-prod
+  labels:
+    name: digilead-prod
+    environment: production
